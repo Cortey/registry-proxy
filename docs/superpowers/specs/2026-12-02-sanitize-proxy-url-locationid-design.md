@@ -56,6 +56,25 @@ Leftover debug line `fmt.Printf("trouble: %s\n", proxy.URL)` at `apply.go:75`.
 - Full test + eval coverage proving the specific issue payloads are rejected and
   cannot break chart rendering.
 
+## Known limitations (accepted trade-offs)
+
+The allowlist is deliberately narrow — it rejects some syntactically-valid URLs
+that are not expected for a Connectivity Proxy endpoint. These are accepted, not
+bugs:
+
+- **Query strings are rejected.** `=` is excluded, so `https://proxy/path?token=x`
+  fails validation. A proxy base URL used as `PROXY_URL` does not legitimately carry
+  a query, and allowing `=` would reopen the strvals vector at the CRD layer.
+- **IPv6 literal hosts are rejected.** `[` is a strvals metacharacter in the
+  reject-list and the host char class has no brackets, so `https://[2001:db8::1]:8443`
+  fails. Connectivity Proxy endpoints in Kyma are in-cluster DNS names
+  (`connectivity-proxy.kyma-system.svc.cluster.local`) or hostnames; an IPv6 literal
+  is not an expected value. Use the DNS name. If an IPv6 literal is ever required,
+  widen the host portion of the pattern to allow a bracketed group and drop `[`/`]`
+  from the reject-list only inside that group.
+- **Scheme must be lowercase.** `^https?` is case-sensitive, so `HTTPS://...` is
+  rejected even though RFC 3986 schemes are case-insensitive. Harmless; use lowercase.
+
 ## Non-goals
 
 - No change to the legitimate behavior: a valid `proxy.url` still skips the
