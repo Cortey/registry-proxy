@@ -107,3 +107,26 @@ func TestManagerTemplateQuotesProxyValues(t *testing.T) {
 	}
 	require.Equal(t, 1, proxyURLCount, "expected exactly one PROXY_URL env var")
 }
+
+func TestManagerTemplateQuotesLocationID(t *testing.T) {
+	// A YAML scalar breakout payload aimed at the PROXY_LOCATION_ID scalar.
+	breakout := "loc\"\n            - name: EVIL\n              value: pwn"
+
+	manifests := renderManifests(t,
+		"--set", "global.images.connection=img:1",
+		"--set", "global.proxy.url=https://ok",
+		"--set-string", "global.proxy.locationID="+breakout,
+	)
+
+	env := managerEnv(t, manifests)
+
+	locCount := 0
+	for _, e := range env {
+		require.NotEqual(t, "EVIL", e.Name, "YAML breakout injected a sibling env var via locationID")
+		if e.Name == "PROXY_LOCATION_ID" {
+			locCount++
+			require.Equal(t, breakout, e.Value, "PROXY_LOCATION_ID must carry the payload verbatim, not break out")
+		}
+	}
+	require.Equal(t, 1, locCount, "expected exactly one PROXY_LOCATION_ID env var")
+}

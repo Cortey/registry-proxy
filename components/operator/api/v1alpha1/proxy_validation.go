@@ -9,18 +9,31 @@ import (
 
 // ProxyURLPattern is the allowed shape for RegistryProxy.spec.proxy.url.
 //
-// It admits an absolute http/https URL (host, optional port, optional
-// path/query) and deliberately EXCLUDES the strvals/YAML metacharacters
-// `, = [ "` and whitespace from every character class, so a value that
-// matches this pattern cannot smuggle a Helm --set override or break out of
-// a YAML scalar. The pattern uses only features common to Go RE2 and the
-// apiserver's ECMA262 validation (anchors, character classes, quantifiers,
-// grouping) so a single literal drives both the kubebuilder CRD marker and
-// the runtime regexp.
+// It admits an absolute http/https URL (host, optional port, optional path)
+// and deliberately EXCLUDES the strvals/YAML metacharacters `, = [ "` and
+// whitespace from every character class, so a value that matches this pattern
+// cannot smuggle a Helm --set override or break out of a YAML scalar. The
+// pattern uses only features common to Go RE2 and the apiserver's ECMA262
+// validation (anchors, character classes, quantifiers, grouping) so a single
+// literal drives both the kubebuilder CRD marker and the runtime regexp.
+//
+// Query strings are NOT supported: `=` (a strvals key/value separator) is
+// banned, so a real query parameter like `?region=eu` can never match. The
+// path class therefore does not include `?` or `&` — admitting them while
+// banning `=` would be incoherent, advertising query support that is
+// impossible to use. A Connectivity Proxy base URL does not carry a query.
 //
 // Keep this value character-for-character in sync with the
 // +kubebuilder:validation:Pattern marker on RegistryProxySpecProxy.URL.
-const ProxyURLPattern = `^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$&'()*+;:@/?&-]*)?$`
+const ProxyURLPattern = `^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$&'()*+;:@/-]*)?$`
+
+// ProxyURLMaxLength and ProxyLocationIDMaxLength bound the field lengths. They
+// mirror the CRD MaxLength markers so the runtime validators enforce the same
+// cap for callers that reach them without the CRD schema having run.
+const (
+	ProxyURLMaxLength        = 2048
+	ProxyLocationIDMaxLength = 253
+)
 
 // ProxyLocationIDPattern is the allowed shape for
 // RegistryProxy.spec.proxy.locationID. It is a conservative allowlist of
@@ -53,6 +66,9 @@ func ValidateProxyURL(raw string) error {
 	if raw == "" {
 		return nil
 	}
+	if len(raw) > ProxyURLMaxLength {
+		return fmt.Errorf("invalid proxy.url: exceeds %d characters", ProxyURLMaxLength)
+	}
 	if i := strings.IndexAny(raw, proxyMetacharacters); i >= 0 {
 		return fmt.Errorf("invalid proxy.url: contains forbidden character %q", raw[i])
 	}
@@ -80,6 +96,9 @@ func ValidateProxyURL(raw string) error {
 func ValidateProxyLocationID(raw string) error {
 	if raw == "" {
 		return nil
+	}
+	if len(raw) > ProxyLocationIDMaxLength {
+		return fmt.Errorf("invalid proxy.locationID: exceeds %d characters", ProxyLocationIDMaxLength)
 	}
 	if i := strings.IndexAny(raw, proxyMetacharacters); i >= 0 {
 		return fmt.Errorf("invalid proxy.locationID: contains forbidden character %q", raw[i])

@@ -2,7 +2,6 @@ package state
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"github.com/kyma-project/manager-toolkit/installation/chart"
@@ -65,7 +64,6 @@ func sFnApplyResources(_ context.Context, m *fsm.StateMachine) (fsm.StateFn, *ct
 		CustomFlags: flags,
 	})
 	if err != nil {
-		fmt.Println(err)
 		m.Log.Warnf("error while installing resource %s: %s",
 			client.ObjectKeyFromObject(&m.State.RegistryProxy), err.Error())
 		m.State.RegistryProxy.Status.State = v1alpha1.StateError

@@ -64,7 +64,12 @@ bugs:
 
 - **Query strings are rejected.** `=` is excluded, so `https://proxy/path?token=x`
   fails validation. A proxy base URL used as `PROXY_URL` does not legitimately carry
-  a query, and allowing `=` would reopen the strvals vector at the CRD layer.
+  a query, and allowing `=` would reopen the strvals vector at the CRD layer. The URL
+  pattern's path class does not include `?` or `&` either — admitting them while
+  banning `=` would advertise query support that is impossible to use.
+- **Userinfo in the authority is rejected.** `https://user:pass@host` fails because
+  `@` appears only in the path char class, not before the host. A Connectivity Proxy
+  URL does not carry in-URL basic-auth credentials.
 - **IPv6 literal hosts are rejected.** `[` is a strvals metacharacter in the
   reject-list and the host char class has no brackets, so `https://[2001:db8::1]:8443`
   fails. Connectivity Proxy endpoints in Kyma are in-cluster DNS names

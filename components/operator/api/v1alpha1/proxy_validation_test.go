@@ -1,6 +1,9 @@
 package v1alpha1
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidateProxyURL(t *testing.T) {
 	cases := []struct {
@@ -18,6 +21,9 @@ func TestValidateProxyURL(t *testing.T) {
 		{"wrong scheme", "ftp://host", true},
 		{"space in url", "https://host with space", true},
 		{"carriage return", "https://host\r\nX: 1", true},
+		{"query string rejected (= is banned)", "https://proxy.example.com/path?region=eu", true},
+		{"question mark alone rejected (pattern no longer admits ?)", "https://proxy.example.com/path?x", true},
+		{"over max length", "https://" + strings.Repeat("a", ProxyURLMaxLength) + ".com", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -46,6 +52,7 @@ func TestValidateProxyLocationID(t *testing.T) {
 		{"quote metachar", "a\"b", true},
 		{"newline", "a\nb", true},
 		{"crlf header injection", "eu\r\nX-Evil: 1", true},
+		{"over max length", strings.Repeat("a", ProxyLocationIDMaxLength+1), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
