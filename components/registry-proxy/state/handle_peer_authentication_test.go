@@ -282,5 +282,11 @@ func Test_sFnHandlePeerAuthentication(t *testing.T) {
 		require.Nil(t, result)
 		require.Nil(t, next)
 		require.False(t, updateWasCalled, "must not overwrite an unowned PeerAuthentication")
+
+		requireContainsCondition(t, m.State.Connection.Status,
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonError,
+			"peerAuthentication maslo/connection already exists and is not owned by this Connection")
 	})
 }

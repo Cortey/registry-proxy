@@ -7,10 +7,12 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/kyma-project/registry-proxy/components/registry-proxy/api/v1alpha1"
 	"github.com/kyma-project/registry-proxy/components/registry-proxy/fsm"
 	"github.com/kyma-project/registry-proxy/components/registry-proxy/resources"
 	securityclientv1 "istio.io/client-go/pkg/apis/security/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -37,6 +39,11 @@ func sFnHandlePeerAuthentication(ctx context.Context, m *fsm.StateMachine) (fsm.
 		err := fmt.Errorf("peerAuthentication %s/%s already exists and is not owned by this Connection",
 			pa.GetNamespace(), pa.GetName())
 		m.Log.Error(err, "refusing to adopt unowned PeerAuthentication")
+		m.State.Connection.UpdateCondition(
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonError,
+			err.Error())
 		return stopWithEventualError(err)
 	}
 
@@ -114,7 +121,7 @@ func peerAuthenticationChanged(got, wanted *securityclientv1.PeerAuthentication)
 }
 
 func updatePeerAuthentication(ctx context.Context, m *fsm.StateMachine) (bool, error) {
-	m.Log.Info("Updating PeerAuthentication %s/%s", m.State.PeerAuthentication.GetNamespace(), m.State.PeerAuthentication.GetName())
+	m.Log.Infof("Updating PeerAuthentication %s/%s", m.State.PeerAuthentication.GetNamespace(), m.State.PeerAuthentication.GetName())
 	if err := m.Client.Update(ctx, m.State.PeerAuthentication); err != nil {
 		m.Log.Error(err, "Failed to update PeerAuthentication", "PeerAuthentication.Namespace", m.State.PeerAuthentication.GetNamespace(), "PeerAuthentication.Name", m.State.PeerAuthentication.GetName())
 		return false, err

@@ -388,5 +388,11 @@ func Test_sFnHandleService(t *testing.T) {
 		require.NoError(t, fakeClient.Get(context.Background(),
 			client.ObjectKey{Name: "connection", Namespace: "maslo"}, unchanged))
 		require.Equal(t, corev1.ServiceTypeClusterIP, unchanged.Spec.Type)
+
+		requireContainsCondition(t, m.State.Connection.Status,
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonError,
+			"service maslo/connection already exists and is not owned by this Connection")
 	})
 }
