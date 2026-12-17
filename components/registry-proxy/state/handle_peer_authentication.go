@@ -2,6 +2,7 @@ package state
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"reflect"
 	"time"
@@ -27,6 +28,16 @@ func sFnHandlePeerAuthentication(ctx context.Context, m *fsm.StateMachine) (fsm.
 
 	if pa == nil {
 		return createPeerAuthentication(ctx, m)
+	}
+
+	// Refuse to adopt a pre-existing same-name PeerAuthentication that this
+	// Connection does not control (CWE-862). Overwriting it would change the
+	// mTLS posture and selector of an unrelated policy.
+	if !isControlledByConnection(pa, &m.State.Connection) {
+		err := fmt.Errorf("peerAuthentication %s/%s already exists and is not owned by this Connection",
+			pa.GetNamespace(), pa.GetName())
+		m.Log.Error(err, "refusing to adopt unowned PeerAuthentication")
+		return stopWithEventualError(err)
 	}
 
 	m.State.PeerAuthentication = pa

@@ -2,6 +2,7 @@ package state
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"time"
 
@@ -25,6 +26,16 @@ func sFnHandleService(ctx context.Context, m *fsm.StateMachine) (fsm.StateFn, *c
 		m.State.Connection.Status.NodePort = 0
 
 		return createService(ctx, m)
+	}
+
+	// Refuse to adopt a pre-existing same-name Service that this Connection does
+	// not control (CWE-862). Overwriting it would flip an unrelated Service to
+	// NodePort and repoint its selector and ports.
+	if !isControlledByConnection(service, &m.State.Connection) {
+		err := fmt.Errorf("service %s/%s already exists and is not owned by this Connection",
+			service.GetNamespace(), service.GetName())
+		m.Log.Error(err, "refusing to adopt unowned Service")
+		return stopWithEventualError(err)
 	}
 
 	m.State.Service = service
